@@ -22,9 +22,9 @@ jobs:
       - name: Fetch donors from Discord
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
-          DONOR_ROLE_IDS: ${{ vars.DONOR_ROLE_IDS }}
-          HIDDEN_ROLE_IDS: ${{ vars.HIDDEN_ROLE_IDS }}
+          DISCORD_GUILD_ID: "670512508871639041"
+          DONOR_ROLES: "Donors (Ultra),Donors (Mega),Donors"
+          HIDDEN_ROLES: ""
         run: python3 donors/update_donors.py
 
       - name: Commit changes

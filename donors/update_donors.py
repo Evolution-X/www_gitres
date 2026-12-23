@@ -9,8 +9,8 @@ grouped by role.
 Environment:
   DISCORD_BOT_TOKEN  bot token; the app needs the Server Members intent
   DISCORD_GUILD_ID   server ID
-  DONOR_ROLE_IDS     donor role IDs, comma separated, highest tier first
-  HIDDEN_ROLE_IDS    optional; members with any of these roles are left out
+  DONOR_ROLES        donor role names or IDs, comma separated, highest tier first
+  HIDDEN_ROLES       optional; members with any of these roles are left out
 """
 
 import json
@@ -31,7 +31,7 @@ MAX_NAME_LENGTH = 32
 STRIP = set("\u200b\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff")
 
 
-def env_ids(name):
+def env_list(name):
     return [i.strip() for i in os.environ.get(name, "").split(",") if i.strip()]
 
 
@@ -49,6 +49,18 @@ def get(path, token):
                 sys.exit(f"Discord API returned HTTP {e.code}: {e.read().decode(errors='replace')}")
             time.sleep(float(e.headers.get("Retry-After", 5)) + 0.5)
     sys.exit("Still rate limited by Discord, giving up")
+
+
+def resolve_roles(wanted, role_names):
+    """Turns role names or IDs into IDs, keeping the order."""
+    ids = []
+    for role in wanted:
+        matches = [role] if role in role_names else \
+            [i for i, name in role_names.items() if name.strip() == role]
+        if len(matches) != 1:
+            sys.exit(f"{len(matches)} roles match '{role}'. Rename it here or use its ID")
+        ids += matches
+    return ids
 
 
 def fetch_members(guild, token):
@@ -91,17 +103,15 @@ def donors_by_role(members, donor_roles, hidden_roles):
 def main():
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
     guild = os.environ.get("DISCORD_GUILD_ID", "").strip()
-    donor_roles = env_ids("DONOR_ROLE_IDS")
-    if not (token and guild and donor_roles):
-        sys.exit("DISCORD_BOT_TOKEN, DISCORD_GUILD_ID and DONOR_ROLE_IDS must be set")
+    wanted = env_list("DONOR_ROLES")
+    if not (token and guild and wanted):
+        sys.exit("DISCORD_BOT_TOKEN, DISCORD_GUILD_ID and DONOR_ROLES must be set")
 
     role_names = {r["id"]: r["name"] for r in get(f"/guilds/{guild}/roles", token)}
-    unknown = [r for r in donor_roles if r not in role_names]
-    if unknown:
-        sys.exit(f"Unknown donor role(s): {', '.join(unknown)}")
+    donor_roles = resolve_roles(wanted, role_names)
+    hidden_roles = set(resolve_roles(env_list("HIDDEN_ROLES"), role_names))
 
-    donors = donors_by_role(fetch_members(guild, token), donor_roles,
-                            set(env_ids("HIDDEN_ROLE_IDS")))
+    donors = donors_by_role(fetch_members(guild, token), donor_roles, hidden_roles)
     tiers = [{"name": role_names[r], "donors": n} for r, n in donors.items() if n]
     if not tiers:
         # Most likely something is misconfigured; keep the published list
