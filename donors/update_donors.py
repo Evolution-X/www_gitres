@@ -30,6 +30,14 @@ MAX_NAME_LENGTH = 32
 # Invisible characters that can reorder or blank out the surrounding text
 STRIP = set("\u200b\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\ufeff")
 
+# "name [device]" or "name (device)"
+TAG_SUFFIX = re.compile(r"\s*(?:\[[^\]]*\]?|\([^)]*\)?)\s*$")
+# "name-Xiaomi 9T pro", "name Pixel9a/POCO F7"; needs a model number after the brand
+DEVICE_SUFFIX = re.compile(
+    r"[\s\-\u2013\u2014/,]+(?:Google|Pixel|Xiaomi|Redmi|POCO|Mi|OnePlus|Samsung|Galaxy|Moto|"
+    r"Motorola|Realme|Nothing|Nokia|Sony|Xperia|Asus|Zenfone|Oppo|Vivo|iQOO|Lenovo|Infinix)"
+    r"(?:\s+[a-z]*\s*|(?=\d))[a-z]{0,2}\d.*$", re.IGNORECASE)
+
 
 def env_list(name):
     return [i.strip() for i in os.environ.get(name, "").split(",") if i.strip()]
@@ -78,8 +86,10 @@ def display_name(member):
     for name in (member.get("nick"), user.get("global_name"), user.get("username")):
         clean = "".join(c for c in name or ""
                         if c not in STRIP and unicodedata.category(c) != "Cc")
-        # Nicknames here are usually "name | device"; keep the name only
+        # Nicknames here often carry a device, mostly as "name | device"; keep the name only
         clean = re.split(r"[|\uff5c]", clean)[0].strip() or clean
+        for suffix in (TAG_SUFFIX, DEVICE_SUFFIX):
+            clean = suffix.sub("", clean).strip() or clean
         clean = " ".join(clean.split())[:MAX_NAME_LENGTH]
         if clean:
             return clean
