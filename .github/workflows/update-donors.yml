@@ -1,0 +1,38 @@
+name: Update donors
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-donors
+
+jobs:
+  update:
+    if: github.repository == 'Evolution-X/www_gitres'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Fetch donors from Discord
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          DONOR_ROLE_IDS: ${{ vars.DONOR_ROLE_IDS }}
+          HIDDEN_ROLE_IDS: ${{ vars.HIDDEN_ROLE_IDS }}
+        run: python3 donors/update_donors.py
+
+      - name: Commit changes
+        run: |
+          git add donors/donors.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "gitres: Update donors"
+          git pull --rebase origin main
+          git push origin HEAD:main
